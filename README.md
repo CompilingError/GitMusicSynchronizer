@@ -1,0 +1,92 @@
+# GitMusicSync
+
+Use foobar2000 to tag your favourite songs on your home PC. Run `fetch` on your laptop to see the changes or `pull` to download them over Tailscale. Tracks keep their paths relative to the music directory you choose.
+
+## Before you start
+
+- Use Python 3.11 or later on both Windows PCs. Run `python --version` or `py -3 --version` to check.
+- Connect both PCs to your private Tailscale network. Keep the home PC awake when you want to sync.
+- Extract the same ZIP on each PC, then open PowerShell in the extracted folder.
+- On the host, install Mutagen to index MP3, FLAC, M4A, Opus and other formats: `python -m pip install mutagen`. Use `py -3 -m pip install mutagen` if you launch Python with `py`. A library made entirely of WebM, MKA or MKV needs no extra tag reader.
+
+## On the home PC
+
+```powershell
+.\gitmusicsync.cmd setup host
+.\gitmusicsync.cmd token
+.\gitmusicsync.cmd push
+.\gitmusicsync.cmd serve
+```
+
+Enter the root of your music library. Accept port `8765` or choose a different one. Copy the token privately to the client. Leave the `serve` window open while syncing and use Ctrl+C to stop it. The server binds to the host's Tailscale IPv4 address and requires the pairing token for every request. Keep the token private. It grants read access to both modes.
+
+The first `push` builds the index. Run `push` again whenever you change the selection or files in foobar2000. It checks paths and file stats, reads tags and hashes only for new or changed files, and publishes a new revision when the selection or file content changes. You can run it in a second PowerShell while `serve` is running. A failed push leaves the last published revision accessible. If you edit a file before a client downloads it, push again so the index matches the latest bytes.
+
+If the laptop can reach the host with `tailscale ping` but `fetch` times out, check the host's Windows firewall. If an inbound rule is needed, scope it to TCP on your chosen port, to the Tailscale interface, and to the laptop's Tailscale IP. A home router port forward is unnecessary.
+
+## On the laptop
+
+```powershell
+.\gitmusicsync.cmd setup client
+.\gitmusicsync.cmd fetch
+.\gitmusicsync.cmd pull
+```
+
+Enter the host's **Tailscale IPv4 address** (the `100.x.x.x` address), its port, and the host's token. Use a dedicated download directory. You can run either command with `--mode liked` or `--mode all` to override the saved selection for that run. Settings are saved under `%LOCALAPPDATA%\GitMusicSync`. Run `setup` again to edit them.
+
+| Mode or output | Meaning |
+|---|---|
+| `liked` | Includes files whose embedded `MOOD` tag has a valid timestamp, such as `2026-11-30 13:10:43`. Missing, empty and invalid values are excluded. Formats without a supported tag reader are also excluded. |
+| `all` | Includes supported music file extensions under the selected directory, regardless of the tags. |
+| `A` / `M` | Download a missing song or update a previously synced file. |
+| `D` | Move a tracked song out of the active directory and into `abandoned\`, keeping the same nested path. Existing archive entries get a numbered suffix on collision. |
+| `?` | The host could not read this file's tags. Sync continues for other tracks and any existing copy of the flagged track stays where it is. |
+| `!` | Report a problem, such as a different local file at the same path. |
+
+`fetch` previews changes without writing. After the first successful `pull`, both commands request changes since the last successful revision for the selected source and mode. The client still checks its local files and can restore missing downloads even when there is no new revision. The host reads the published index for these requests. It scans music only on `push`. A switch from `all` to `liked` can archive previously synced files from that source. Use `fetch --mode liked` to preview the switch.
+
+## Use a separate Opus folder
+
+On the home PC, convert your selection into a second directory and keep the same relative paths. Configure it from a PowerShell window, then restart `serve` so it picks up the new source.
+
+```powershell
+.\gitmusicsync.cmd setup host --opus-root "I:\Music-Opus"
+.\gitmusicsync.cmd push --source opus
+```
+
+On the laptop, try the Opus source with the existing download directory:
+
+```powershell
+.\gitmusicsync.cmd fetch --source opus
+.\gitmusicsync.cmd pull --source opus
+```
+
+That source defaults to `all` because the folder can contain just the songs you converted. It defaults to treating `.opus` as an alternate extension. If the laptop already has `Album\Track.flac`, it skips the download of `Album\Track.opus` and keeps the FLAC. With no matching local copy, it downloads the Opus. Both the relative directory and filename stem must match. No conversion runs in GitMusicSync.
+
+When syncing the main source, opt in with `--alternate-extension .opus`. This also skips an Opus file if the same publication contains a matching original. You can pass this option more than once, or use `--exact-extensions` to treat all extensions independently. To save the Opus source as the laptop's default, run `setup client --source opus --mode all`. Tracking for the two sources is separate, so an Opus-source pull leaves main-source downloads outside its selection in place.
+
+To upgrade, finish the current pull, then extract the same new ZIP on both PCs and stop the old host service. Run `push` once on the host and start the new `serve`. The existing settings, pairing token and download history are reused.
+
+## Install once from GitHub, then use gms update
+
+On each PC, install Git for Windows and clone this repository into a permanent
+folder outside the music library:
+
+```powershell
+git clone https://github.com/CompilingError/GitMusicSynchronizer.git "$env:USERPROFILE\Tools\GitMusicSync"
+```
+
+If the repository is private, sign in to GitHub when Git Credential Manager asks.
+Add the checkout folder to your Windows **user Path** and open a new terminal.
+Run `gms --help` to verify that the command is available from any directory.
+
+For later versions, finish any active sync and stop the host's `serve` process
+with Ctrl+C. Run `gms update` on both PCs, and then restart `gms serve` on the
+host. The updater runs a fast-forward-only Git pull from `origin/main` and
+stops if the checkout has local changes or divergent history. At startup the
+program loads the updated code. Settings and the music library live outside the
+program checkout, so the existing client and host setup can be reused.
+
+## License
+
+GitMusicSync is available under the [MIT License](LICENSE).
