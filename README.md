@@ -1,5 +1,21 @@
 # GitMusicSync
 
+[English documentation](#english-documentation)
+
+## 中文介绍
+
+GitMusicSync 用来在两台 Windows 电脑之间同步音乐。你可以继续用家里电脑上的 foobar2000 管理完整曲库，在笔记本上只保留收藏的歌曲，或同步指定目录里的全部音乐。它保留专辑和歌手的原有文件夹结构。即使人在外面，只要家里电脑开着并运行同步服务，就能通过 Tailscale 更新笔记本里的曲库，无需设置路由器端口转发。
+
+### 它是怎么工作的
+
+1. **选择要同步的歌。** 在 foobar2000 中给收藏歌曲的 `MOOD` 标签填入有效的日期时间，然后使用 `liked` 模式。想同步目录里的全部受支持音乐，可以用 `all`。
+2. **在家里电脑发布清单。** 运行 `gms push`。第一次会建立索引，以后只对新增或发生变化的文件重新读取标签和计算校验值。运行 `gms serve` 后，笔记本可以通过 Tailscale 读取已发布的清单和下载文件。
+3. **在笔记本预览并同步。** `gms fetch` 显示哪些歌曲会新增、更新或移出同步范围。`gms pull` 下载缺失或已变化的歌曲，保留相对目录结构。已同步的歌曲如果后来移出清单，会挪到 `abandoned/`。同步过一次后，笔记本可以按版本读取变更，主机无需为每次请求重新扫描曲库。
+
+如果你把转码好的 Opus 单独放在一个目录，也可以把它设为同步来源。笔记本已有同目录、同名的 FLAC 时，可以保留本地 FLAC，只补下缺少本地版本的 Opus。
+
+## English documentation
+
 Use foobar2000 to tag your favourite songs on your home PC. Run `fetch` on your laptop to see the changes or `pull` to download them over Tailscale. Tracks keep their paths relative to the music directory you choose.
 
 ## Before you start
