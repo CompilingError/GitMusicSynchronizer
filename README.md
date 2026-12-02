@@ -34,6 +34,14 @@ If the laptop can reach the host with `tailscale ping` but `fetch` times out, ch
 
 Enter the host's **Tailscale IPv4 address** (the `100.x.x.x` address), its port, and the host's token. Use a dedicated download directory. You can run either command with `--mode liked` or `--mode all` to override the saved selection for that run. Settings are saved under `%LOCALAPPDATA%\GitMusicSync`. Run `setup` again to edit them.
 
+`push`, `fetch`, `pull` and `serve` check Tailscale first. If the installed
+client is signed in and disconnected, GMS connects it before continuing.
+If GMS opened the connection, it disconnects when the last GMS command exits,
+including Ctrl+C. Connections already active before GMS are left active. Add
+`--keep-tailscale` if you want a GMS-opened connection to stay active for other
+apps. Initial sign-in and a stopped Windows Tailscale service are handled in
+the Tailscale app. Forced termination may leave the connection active.
+
 | Mode or output | Meaning |
 |---|---|
 | `liked` | Includes files whose embedded `MOOD` tag has a valid timestamp, such as `2026-11-30 13:10:43`. Missing, empty and invalid values are excluded. Formats without a supported tag reader are also excluded. |

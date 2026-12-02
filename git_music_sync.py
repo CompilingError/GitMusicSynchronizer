@@ -26,6 +26,7 @@ from urllib.request import (
 
 from music_metadata import UnreadableMetadata, has_dated_mood
 from published_index import NotPublished, PublishedIndex
+from tailscale_session import connected_status, tailscale_session
 
 AUDIO = set(".flac .mp3 .m4a .mp4 .aac .alac .ogg .oga .opus .wav .aif .aiff "
             ".ape .wv .wma .mpc .tta .dsf .dff .tak .ac3 .mka .spx .ofr .ofs .webm .mkv".split())
@@ -103,24 +104,8 @@ def checked_tailscale_ip(value):
     return str(address)
 
 
-def tailscale_status():
-    executable = "tailscale"
-    if os.name == "nt":
-        executable = str(Path(os.environ.get("ProgramW6432", os.environ["ProgramFiles"]))
-                         / "Tailscale" / "tailscale.exe")
-    try:
-        output = subprocess.run([executable, "status", "--json"], capture_output=True,
-                                check=True, text=True, encoding="utf-8", timeout=10)
-    except (OSError, subprocess.SubprocessError) as error:
-        raise ValueError("Could not get Tailscale status. Check that it is installed and connected.") from error
-    status = json.loads(output.stdout)
-    if status.get("BackendState") != "Running":
-        raise ValueError("Connect this device to Tailscale first")
-    return status
-
-
 def local_tailscale_ip():
-    for address in tailscale_status().get("TailscaleIPs") or []:
+    for address in connected_status().get("TailscaleIPs") or []:
         if ip_address(address) in TAILNET:
             return address
     raise ValueError("No Tailscale IPv4 address is assigned to this device")
@@ -381,7 +366,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def fetcher(settings):
     host = checked_tailscale_ip(settings["host"])
-    status = tailscale_status()
+    status = connected_status()
     if not any(host in peer.get("TailscaleIPs", []) and peer.get("InNetworkMap")
                for peer in (status.get("Peer") or {}).values()):
         raise ValueError("The host address is not a visible Tailscale peer")
@@ -723,6 +708,9 @@ def main():
     ):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("--config", type=Path)
+        if name in {"push", "fetch", "pull", "serve"}:
+            command.add_argument("--keep-tailscale", action="store_true",
+                                 help="leave a connection opened by GitMusicSync active after exit")
         if name in {"push", "fetch", "pull"}:
             command.add_argument("--source", choices=SOURCES)
         if name in {"fetch", "pull"}:
@@ -742,20 +730,21 @@ def main():
         if args.command == "token":
             print(settings["token"])
             return 0
-        elif args.command == "serve":
-            serve(base, settings)
-            return 0
-        elif args.command == "push":
-            push(base, settings, args.source or "main")
-            return 0
-        saved_source = settings.get("source", "main")
-        source = args.source or saved_source
-        mode = args.mode or (settings["mode"] if source == saved_source else source_default(source))
-        alternates = args.alternate_extension
-        if alternates is None:
-            alternates = settings.get("alternate_extensions", [".opus"] if source == "opus" else [])
-        return sync(base, settings, mode, args.command == "fetch", source=source,
-                    alternates=extensions(alternates))
+        with tailscale_session(config_path(role).parent, keep=args.keep_tailscale):
+            if args.command == "serve":
+                serve(base, settings)
+                return 0
+            if args.command == "push":
+                push(base, settings, args.source or "main")
+                return 0
+            saved_source = settings.get("source", "main")
+            source = args.source or saved_source
+            mode = args.mode or (settings["mode"] if source == saved_source else source_default(source))
+            alternates = args.alternate_extension
+            if alternates is None:
+                alternates = settings.get("alternate_extensions", [".opus"] if source == "opus" else [])
+            return sync(base, settings, mode, args.command == "fetch", source=source,
+                        alternates=extensions(alternates))
     except KeyboardInterrupt:
         return 130
     except subprocess.CalledProcessError as error:
