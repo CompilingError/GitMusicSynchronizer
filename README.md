@@ -24,6 +24,12 @@ GitMusicSync 的灵感来自 Git。我想保留原来的目录结构，每次先
 
 Use foobar2000 to tag your favourite songs on your home PC. Run `fetch` on your laptop to see the changes or `pull` to download them over Tailscale. Tracks keep their paths relative to the music directory you choose.
 
+### Why I built it
+
+I collect music and keep a lot of Hi-Res FLAC files on my home PC. They take up more space than I want to use on my laptop, so I convert the songs I want to take with me to Opus in foobar2000. I used to copy those files manually over FTP on my home network. As the library grew, it got harder to tell which tracks were new and which ones I had already copied across all those nested folders.
+
+Git inspired the workflow. I wanted to see what had changed, then copy the missing or updated tracks while keeping the same folder structure. GitMusicSync lets me publish a separate folder of converted Opus files from my home PC and sync it to my laptop, even when I am away from home. The Hi-Res originals stay in my home library.
+
 ## Before you start
 
 - Use Python 3.11 or later on both Windows PCs. Run `python --version` or `py -3 --version` to check.
