@@ -392,10 +392,21 @@ def retry_file_lock(operation):
             sleep(delay)
 
 
-def download(fetch, root, path, name, entry, before, source):
-    path.parent.mkdir(parents=True, exist_ok=True)
+def download_staging(root):
     staging = safe_path(root, [STATE, "downloads"])
     staging.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt" and not staging.stat().st_file_attributes & stat.FILE_ATTRIBUTE_HIDDEN:
+        # A leading dot alone does not hide a folder from Windows media scanners.
+        attrib = Path(os.environ["SystemRoot"]) / "System32" / "attrib.exe"
+        result = subprocess.run([str(attrib), "+h", str(staging)], capture_output=True)
+        if result.returncode:
+            raise OSError(f"Could not hide the download staging directory: {staging}")
+    return staging
+
+
+def download(fetch, root, path, name, entry, before, source):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    staging = download_staging(root)
     sha = entry["sha256"]
     route = f"/files/{source}/{sha}/{quote(name)}"
     temporary = None

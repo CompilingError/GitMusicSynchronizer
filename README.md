@@ -54,6 +54,7 @@ the Tailscale app. Forced termination may leave the connection active.
 `fetch` previews changes without writing. After the first successful `pull`, both commands request changes since the last successful revision for the selected source and mode. The client still checks its local files and can restore missing downloads even when there is no new revision. The host reads the published index for these requests. It scans music only on `push`. A switch from `all` to `liked` can archive previously synced files from that source. Use `fetch --mode liked` to preview the switch.
 
 The client stages downloads under `.gitmusicsync/downloads/` as `.part` files.
+On Windows that directory is Hidden so foobar2000's Media Library skips it.
 It verifies the size and checksum before putting the file in the music folder,
 and retries short Windows file locks during replacement and cleanup.
 
