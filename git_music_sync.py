@@ -18,6 +18,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from time import sleep
 from urllib.error import URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import (
@@ -381,14 +382,26 @@ def fetcher(settings):
     return fetch
 
 
-def download(fetch, path, name, entry, before, source):
+def retry_file_lock(operation):
+    for delay in (0.1, 0.25, 0.5, 1.0, None):
+        try:
+            return operation()
+        except OSError as error:
+            if getattr(error, "winerror", None) not in {32, 33} or delay is None:
+                raise
+            sleep(delay)
+
+
+def download(fetch, root, path, name, entry, before, source):
     path.parent.mkdir(parents=True, exist_ok=True)
+    staging = safe_path(root, [STATE, "downloads"])
+    staging.mkdir(parents=True, exist_ok=True)
     sha = entry["sha256"]
     route = f"/files/{source}/{sha}/{quote(name)}"
     temporary = None
     try:
         with fetch(route) as response, tempfile.NamedTemporaryFile(
-            dir=path.parent, prefix=".gitmusicsync-", delete=False
+            dir=staging, prefix="track-", suffix=".part", delete=False
         ) as output:
             temporary = Path(output.name)
             checksum = hashlib.sha256()
@@ -401,12 +414,22 @@ def download(fetch, path, name, entry, before, source):
                 output.write(chunk)
         if received != entry["size"] or checksum.hexdigest() != sha:
             raise ValueError("Download failed size or SHA-256 verification")
-        if local_signature(path) != before:
-            raise ValueError("Local file changed during download")
-        temporary.replace(path)
+        signature = retry_file_lock(lambda: local_signature(temporary))
+
+        def install():
+            if local_signature(path) != before:
+                raise ValueError("Local file changed during download")
+            temporary.replace(path)
+
+        retry_file_lock(install)
+        temporary = None
+        return signature
     finally:
         if temporary is not None:
-            temporary.unlink(missing_ok=True)
+            try:
+                retry_file_lock(lambda: temporary.unlink(missing_ok=True))
+            except OSError as error:
+                print(f"?  Could not clean up temporary download {temporary}: {error}", file=sys.stderr)
 
 
 def local_signature(path):
@@ -608,10 +631,9 @@ def apply_diff(db, root, fetch, files, unreadable, known, shared, dry_run, track
             if local_sha == remote_sha:
                 unchanged += 1
             elif local_sha is None or local_sha == old_sha:
-                print(f"{'A' if local_sha is None else 'M'}  {name}")
                 if not dry_run:
-                    download(fetch, path, name, entry, signature, source)
-                    signature = local_signature(path)
+                    signature = download(fetch, root, path, name, entry, signature, source)
+                print(f"{'A' if local_sha is None else 'M'}  {name}")
                 changed += 1
             else:
                 raise ValueError("Local file has different content; move it aside to sync this track")

@@ -53,6 +53,10 @@ the Tailscale app. Forced termination may leave the connection active.
 
 `fetch` previews changes without writing. After the first successful `pull`, both commands request changes since the last successful revision for the selected source and mode. The client still checks its local files and can restore missing downloads even when there is no new revision. The host reads the published index for these requests. It scans music only on `push`. A switch from `all` to `liked` can archive previously synced files from that source. Use `fetch --mode liked` to preview the switch.
 
+The client stages downloads under `.gitmusicsync/downloads/` as `.part` files.
+It verifies the size and checksum before putting the file in the music folder,
+and retries short Windows file locks during replacement and cleanup.
+
 ## Use a separate Opus folder
 
 On the home PC, convert your selection into a second directory and keep the same relative paths. Configure it from a PowerShell window, then restart `serve` so it picks up the new source.
