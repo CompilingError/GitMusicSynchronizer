@@ -83,7 +83,7 @@ the Tailscale app. Forced termination may leave the connection active.
 | `?` | The host could not read this file's tags. Sync continues for other tracks and any existing copy of the flagged track stays where it is. |
 | `!` | Report a problem, such as a different local file at the same path. |
 
-`fetch` previews changes without writing. After the first successful `pull`, both commands request changes since the last successful revision for the selected source and mode. The client still checks its local files and can restore missing downloads even when there is no new revision. The host reads the published index for these requests. It scans music only on `push`. A switch from `all` to `liked` can archive previously synced files from that source. Use `fetch --mode liked` to preview the switch.
+`fetch` previews changes without writing to the music directory. After the first successful `pull`, both commands request changes since the last successful revision for the selected source and mode. The client still checks its local files and can restore missing downloads even when there is no new revision. The host reads the published index for these requests. It scans music only on `push`. A switch from `all` to `liked` can archive previously synced files from that source. Use `fetch --mode liked` to preview the switch.
 
 The client stages downloads under `.gitmusicsync/downloads/` as `.part` files.
 On Windows that directory is Hidden so foobar2000's Media Library skips it.
@@ -111,6 +111,11 @@ That source defaults to `all` because the folder can contain just the songs you 
 When syncing the main source, opt in with `--alternate-extension .opus`. This also skips an Opus file if the same publication contains a matching original. You can pass this option more than once, or use `--exact-extensions` to treat all extensions independently. To save the Opus source as the laptop's default, run `setup client --source opus --mode all`. Tracking for the two sources is separate, so an Opus-source pull leaves main-source downloads outside its selection in place.
 
 To upgrade, finish the current pull, then extract the same new ZIP on both PCs and stop the old host service. Run `push` once on the host and start the new `serve`. The existing settings, pairing token and download history are reused.
+
+GitMusicSync uses Windows DPAPI to encrypt saved pairing tokens for the
+current Windows user. The first command that reads an older settings file
+rewrites its token as ciphertext and keeps the existing pairing. Run setup
+under the Windows account that will use GitMusicSync.
 
 ## Install once from GitHub, then use gms update
 
