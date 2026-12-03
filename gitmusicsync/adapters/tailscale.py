@@ -1,12 +1,16 @@
 """Connect Tailscale on demand and release connections opened by GMS."""
 
 from contextlib import closing, contextmanager
+from ipaddress import ip_address, ip_network
 import json
 import os
 from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+
+
+TAILNET = ip_network("100.64.0.0/10")
 
 
 def run_tailscale(*arguments, timeout):
@@ -109,3 +113,17 @@ def tailscale_session(directory, *, keep=False):
                 if owned and last_user(leases):
                     control.execute("UPDATE connection SET started_by_gms = 0")
                     disconnect()
+
+
+def checked_tailscale_ip(value):
+    address = ip_address(value)
+    if address not in TAILNET:
+        raise ValueError("Use the Tailscale IPv4 address (100.64.0.0–100.127.255.255)")
+    return str(address)
+
+
+def local_tailscale_ip():
+    for address in connected_status().get("TailscaleIPs") or []:
+        if ip_address(address) in TAILNET:
+            return address
+    raise ValueError("No Tailscale IPv4 address is assigned to this device")

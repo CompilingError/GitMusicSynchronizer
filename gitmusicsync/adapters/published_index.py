@@ -6,20 +6,11 @@ from pathlib import Path
 import secrets
 import sqlite3
 
+from ..core.manifest import catalog_entry
+
 
 class NotPublished(ValueError):
     pass
-
-
-def view(record, mode):
-    if record is None:
-        return None
-    if mode == "liked":
-        if record["warning"] is not None:
-            return record["warning"]
-        if not record["liked"]:
-            return None
-    return {"size": record["stamp"][0], "sha256": record["sha256"]}
 
 
 class PublishedIndex:
@@ -70,8 +61,8 @@ class PublishedIndex:
                 else:
                     db.execute("INSERT OR REPLACE INTO catalog VALUES (?, ?, ?)",
                                (source, name, json.dumps(new, ensure_ascii=False)))
-                updates = {mode: view(new, mode) for mode in ("all", "liked")
-                           if view(old, mode) != view(new, mode)}
+                updates = {mode: catalog_entry(new, mode) for mode in ("all", "liked")
+                           if catalog_entry(old, mode) != catalog_entry(new, mode)}
                 if updates:
                     delta[name] = updates
             if delta or revision == 0:
@@ -101,7 +92,7 @@ class PublishedIndex:
             else:
                 changes = {}
                 for name, raw in db.execute("SELECT name, record FROM catalog WHERE source = ?", (source,)):
-                    item = view(json.loads(raw), mode)
+                    item = catalog_entry(json.loads(raw), mode)
                     if item is not None:
                         changes[name] = item
             return {"epoch": epoch, "revision": revision, "delta": changes_only, "changes": changes}
